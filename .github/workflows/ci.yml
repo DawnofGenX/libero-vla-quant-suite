@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CPU/OSMesa Docker image
+        run: docker build -t libero-vla-quant-suite:latest .
+
+      - name: Run unit tests inside Docker
+        run: docker run --rm libero-vla-quant-suite:latest pytest -v
+
+      - name: Run headless LIBERO-Spatial smoke gate inside Docker
+        run: docker run --rm libero-vla-quant-suite:latest libero-vla-quant smoke --out /tmp/smoke

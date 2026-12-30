@@ -1,6 +1,6 @@
 # libero-vla-quant-suite
 
-Dockerized **LIBERO** quantized-VLA action-precision evaluation suite with deterministic observation-aligned pairing, SHA-256 integrity hashing, and statistical CI gating via [`quant-regress`](../quant-regress) (`v2.0.0`) + companion C++20 ONNX Runtime backend [`quant-regress-ort`](../quant-regress-ort).
+Dockerized **LIBERO** quantized-VLA action-precision evaluation suite with deterministic observation-aligned pairing, SHA-256 integrity hashing, and statistical CI gating via [`quant-regress`](https://github.com/DawnofGenX/quant-regress) (`v2.0.0`) + companion C++20 ONNX Runtime backend [`quant-regress-ort`](https://github.com/DawnofGenX/quant-regress-ort).
 
 ## What It Measures
 

@@ -1,6 +1,6 @@
 # LIBERO-Spatial Quantized-VLA Action-Precision Report
 
-Measured using [`libero-vla-quant-suite`](../README.md) with observation-aligned pairing and strict SHA-256 hash integrity gated by [`quant-regress`](../../quant-regress) (`v2.0.0`, exit `0`/`1`/`2`).
+Measured using [`libero-vla-quant-suite`](../README.md) with observation-aligned pairing and strict SHA-256 hash integrity gated by [`quant-regress`](https://github.com/DawnofGenX/quant-regress) (`v2.0.0`, exit `0`/`1`/`2`).
 
 ## Experimental Setup
 
