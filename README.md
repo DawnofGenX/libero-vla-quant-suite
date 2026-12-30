@@ -62,3 +62,14 @@ docker compose up --build suite-gpu
 ## Note on Hardware Used in This Run
 
 Docker CPU/OSMesa verification (`pytest` + headless `libero_spatial` smoke + 50-frame capture across all 10 tasks) ran inside `libero-vla-quant-suite:latest`. The CPU `FP32`/`BF16`/`INT8_dynamic` ladder ran on the 24-core host CPU, and the GPU `BF16`/`bitsandbytes INT8`/`NF4` ladder ran on the **RTX 5090 Laptop GPU (`sm_120`, 24 GB)** once VRAM opened up.
+
+## Precision & Reliability Eval Suite
+
+Every 7-DoF precision metric emitted by `libero-vla-quant-suite` (`action_l1_error`, `action_l2_error`, `action_linf_error`, `xyz_pos_mae`, `rot_mae`, `gripper_flip`, `episode_steps`, `step_latency_ms`) is natively recognized in [`quant-regress`](https://github.com/DawnofGenX/quant-regress) `v2.1.0+` with zero manual polarity flags.
+
+| Repository | Layer | Headline Result |
+|---|---|---|
+| **[`quant-regress`](https://github.com/DawnofGenX/quant-regress)** (`PyPI 2.1.0`) | Zero-GPU paired CI gate + BFCL v3/v4 adapter | `Qwen3-4B` Weight×KV: `15/0` one-way abstention collapse on `irrelevance` |
+| **[`mcp-chaos`](https://github.com/DawnofGenX/mcp-chaos)** (`PyPI 0.1.0`) | Wire-level JSON-RPC fault-injection proxy + Inspect AI plugin | `Qwen3-4B` Colab T4: `95% → 65%` pass (`p=0.03125`), unauthorized `$5,000` transfer |
+| **[`quant-regress-ort`](https://github.com/DawnofGenX/quant-regress-ort)** (C++20) | ONNX Runtime `v1.32.0` CPU/CUDA precision backend | `2.67×` CPU QDQ INT8 ResNet-18 speedup vs. CUDA `Memcpy` fallback |
+| **[`libero-vla-quant-suite`](https://github.com/DawnofGenX/libero-vla-quant-suite)** (Docker/OSMesa) | Observation-aligned LIBERO quantized-VLA precision suite | `SmolVLA` RTX 5090 Laptop 24 GB: `BF16` `100%` → `INT8` `48%` → `NF4` `2%` |
