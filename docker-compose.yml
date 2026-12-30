@@ -1,0 +1,34 @@
+services:
+  suite-cpu-smoke:
+    build:
+      context: .
+      args:
+        INSTALL_VLA_DEPS: "0"
+    image: libero-vla-quant-suite:latest
+    environment:
+      MUJOCO_GL: osmesa
+      PYOPENGL_PLATFORM: osmesa
+    command: ["sh", "-c", "pytest -v && libero-vla-quant smoke --out /tmp/smoke"]
+
+  suite-gpu:
+    build:
+      context: .
+      args:
+        INSTALL_VLA_DEPS: "1"
+    image: libero-vla-quant-suite:gpu
+    environment:
+      MUJOCO_GL: egl
+      PYOPENGL_PLATFORM: egl
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+      - ./runs:/workspace/runs
+      - ./frames:/workspace/frames
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: ["libero-vla-quant", "--help"]

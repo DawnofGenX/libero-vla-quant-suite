@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+runs/
+frames/
+third_party/
+.pytest_cache/
+*.mp4
+*.png

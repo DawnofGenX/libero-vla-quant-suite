@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "libero-vla-quant-suite"
+version = "0.1.0"
+description = "Dockerized LIBERO quantized-VLA action-precision evaluation suite gated with quant-regress"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+    "quant-regress>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+vla = [
+    "torch>=2.8.0",
+    "torchvision>=0.23.0",
+    "transformers>=4.46.0",
+    "bitsandbytes>=0.45.2",
+    "accelerate>=1.0.0",
+    "timm>=0.9.10",
+    "huggingface-hub>=0.25.0",
+    "sentencepiece>=0.2.0",
+]
+
+[project.scripts]
+libero-vla-quant = "libero_vla_quant.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
