@@ -1,5 +1,8 @@
 # libero-vla-quant-suite
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/DawnofGenX/libero-vla-quant-suite/blob/main/notebooks/libero_vla_quant_colab.ipynb)
+[![CI](https://github.com/DawnofGenX/libero-vla-quant-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/DawnofGenX/libero-vla-quant-suite/actions/workflows/ci.yml)
+
 Dockerized **LIBERO** quantized-VLA action-precision evaluation suite with deterministic observation-aligned pairing, SHA-256 integrity hashing, and statistical CI gating via [`quant-regress`](https://github.com/DawnofGenX/quant-regress) (`v2.0.0`) + companion C++20 ONNX Runtime backend [`quant-regress-ort`](https://github.com/DawnofGenX/quant-regress-ort).
 
 ## What It Measures

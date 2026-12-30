@@ -209,18 +209,42 @@ class SmolVLAPolicy(VLAPolicy):
         elif arm in ("int8", "nf4"):
             import bitsandbytes as bnb  # type: ignore
 
-            policy = policy.to(device=self.device, dtype=torch.bfloat16)
-            self._quantize_linear_layers(policy, arm, bnb, torch)
-            self._input_dtype = torch.bfloat16
+            # Keep weights on CPU while swapping nn.Linear -> bnb layers so the
+            # subsequent .to(self.device) triggers GPU quantization cleanly.
+            compute_dtype = (
+                torch.bfloat16
+                if (arm == "nf4" and self.device.type == "cuda" and torch.cuda.is_bf16_supported())
+                else torch.float16
+            )
+            policy = policy.to(device="cpu", dtype=torch.float32)
+            n_q = self._quantize_linear_layers(policy, arm, bnb, torch, compute_dtype=compute_dtype)
+            if n_q == 0:
+                raise RuntimeError(f"No Linear layers were quantized in SmolVLA {arm}")
+            policy = policy.to(device=self.device)
+            self.n_quantized_layers = n_q
+            self._input_dtype = compute_dtype
         else:
             raise ValueError(f"Unsupported SmolVLA arm: {arm}")
         policy.eval()
         self.policy = policy
 
     @staticmethod
-    def _quantize_linear_layers(module: Any, arm: str, bnb: Any, torch: Any) -> int:
+    def _quantize_linear_layers(
+        module: Any,
+        arm: str,
+        bnb: Any,
+        torch: Any,
+        *,
+        compute_dtype: Any | None = None,
+    ) -> int:
+        # Skip attention projections because LeRobot's forward_attn_layer reads
+        # `q_proj.weight.dtype` directly, which would cast hidden_states to int8/uint8.
+        skip_names = {"q_proj", "k_proj", "v_proj", "o_proj"}
+        c_dtype = compute_dtype if compute_dtype is not None else torch.float16
         replaced = 0
         for name, child in list(module.named_children()):
+            if name in skip_names:
+                continue
             if isinstance(child, torch.nn.Linear) and child.in_features >= 128 and child.out_features >= 128:
                 if arm == "int8":
                     q = bnb.nn.Linear8bitLt(
@@ -230,21 +254,21 @@ class SmolVLAPolicy(VLAPolicy):
                         has_fp16_weights=False,
                     )
                     q.load_state_dict(child.state_dict())
-                    q = q.to(child.weight.device)
                 else:
                     q = bnb.nn.Linear4bit(
                         child.in_features,
                         child.out_features,
                         bias=child.bias is not None,
                         quant_type="nf4",
-                        compute_dtype=torch.bfloat16,
+                        compute_dtype=c_dtype,
                     )
                     q.load_state_dict(child.state_dict())
-                    q = q.to(child.weight.device)
                 setattr(module, name, q)
                 replaced += 1
             else:
-                replaced += SmolVLAPolicy._quantize_linear_layers(child, arm, bnb, torch)
+                replaced += SmolVLAPolicy._quantize_linear_layers(
+                    child, arm, bnb, torch, compute_dtype=c_dtype
+                )
         return replaced
 
     def predict_action(self, obs: dict[str, np.ndarray], instruction: str) -> tuple[np.ndarray, float]:
@@ -263,7 +287,7 @@ class SmolVLAPolicy(VLAPolicy):
             for k, v in list(batch.items()):
                 if isinstance(v, torch.Tensor):
                     if v.is_floating_point():
-                        cast_dt = torch.float32 if self.arm in ("bf16", "fp16") else self._input_dtype
+                        cast_dt = torch.float32 if self.arm in ("bf16", "fp16", "int8", "nf4") else self._input_dtype
                         batch[k] = v.to(device=self.device, dtype=cast_dt)
                     else:
                         batch[k] = v.to(device=self.device)
@@ -281,7 +305,7 @@ class SmolVLAPolicy(VLAPolicy):
             torch.cuda.synchronize()
         t0 = time.perf_counter()
         with torch.inference_mode():
-            if self.arm in ("bf16", "fp16"):
+            if self.arm in ("bf16", "fp16", "int8", "nf4"):
                 with torch.autocast(device_type=self.device.type, dtype=self._input_dtype):
                     action = self.policy.select_action(batch)
             else:
