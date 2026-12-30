@@ -14,8 +14,17 @@ class VLAPolicy(ABC):
     name: str = "base"
     arm: str = "base"
 
+    def reset(self) -> None:
+        """Reset internal action chunk queues at the start of a new episode."""
+
     @abstractmethod
-    def predict_action(self, obs: dict[str, np.ndarray], instruction: str) -> tuple[np.ndarray, float]:
+    def predict_action(
+        self,
+        obs: dict[str, np.ndarray],
+        instruction: str,
+        *,
+        reset_queue: bool = True,
+    ) -> tuple[np.ndarray, float]:
         """Return (7-DoF float64 action, inference latency in ms)."""
 
     def memory_mb(self) -> float:
@@ -31,7 +40,14 @@ class DeterministicMockPolicy(VLAPolicy):
         self.noise_scale = noise_scale
         self.rng = np.random.default_rng(seed)
 
-    def predict_action(self, obs: dict[str, np.ndarray], instruction: str) -> tuple[np.ndarray, float]:
+    def predict_action(
+        self,
+        obs: dict[str, np.ndarray],
+        instruction: str,
+        *,
+        reset_queue: bool = True,
+    ) -> tuple[np.ndarray, float]:
+        del reset_queue
         t0 = time.perf_counter()
         digest = hashlib.sha256(instruction.encode("utf-8") + obs["image"][::32, ::32].tobytes()).digest()
         base = np.frombuffer(digest[:28], dtype=np.uint32).astype(np.float64) / float(2**32 - 1)
@@ -89,7 +105,14 @@ class OpenVLAPolicy(VLAPolicy):
         self.model.eval()
         self.device = next(self.model.parameters()).device
 
-    def predict_action(self, obs: dict[str, np.ndarray], instruction: str) -> tuple[np.ndarray, float]:
+    def predict_action(
+        self,
+        obs: dict[str, np.ndarray],
+        instruction: str,
+        *,
+        reset_queue: bool = True,
+    ) -> tuple[np.ndarray, float]:
+        del reset_queue
         from PIL import Image
 
         torch = self._torch
@@ -275,7 +298,17 @@ class SmolVLAPolicy(VLAPolicy):
                 )
         return replaced
 
-    def predict_action(self, obs: dict[str, np.ndarray], instruction: str) -> tuple[np.ndarray, float]:
+    def reset(self) -> None:
+        if hasattr(self.policy, "reset"):
+            self.policy.reset()
+
+    def predict_action(
+        self,
+        obs: dict[str, np.ndarray],
+        instruction: str,
+        *,
+        reset_queue: bool = True,
+    ) -> tuple[np.ndarray, float]:
         torch = self._torch
         img = torch.from_numpy(obs["image"]).permute(2, 0, 1).to(dtype=torch.float32) / 255.0
         img2 = torch.from_numpy(obs["wrist_image"]).permute(2, 0, 1).to(dtype=torch.float32) / 255.0
@@ -306,8 +339,9 @@ class SmolVLAPolicy(VLAPolicy):
                 "observation.state": state.unsqueeze(0).to(self.device, dtype=self._input_dtype),
                 "task": [instruction],
             }
-        # Reset queue so each aligned observation produces a fresh prediction
-        if hasattr(self.policy, "reset"):
+        # Reset queue only when requested (open-loop alignment); closed-loop rollouts
+        # call policy.reset() once per episode and execute full action chunks.
+        if reset_queue and hasattr(self.policy, "reset"):
             self.policy.reset()
         if self.device.type == "cuda" and torch.cuda.is_available():
             torch.cuda.synchronize()

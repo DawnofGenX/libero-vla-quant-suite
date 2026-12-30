@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from libero_vla_quant.env import ensure_libero_config
+from libero_vla_quant.env import _quat2axisangle, ensure_libero_config
 from libero_vla_quant.metrics import action_metrics, make_generic_record, write_jsonl
 from libero_vla_quant.policy import DeterministicMockPolicy
 from libero_vla_quant.runner import LOWER_IS_BETTER_PRECISION, run_gate
@@ -72,3 +72,24 @@ def test_mock_policy_determinism_and_gate(tmp_path: Path) -> None:
     rep = json.loads(rp.read_text(encoding="utf-8"))
     assert rep["verdict"] in ("pass", "fail")
     assert "metrics" in rep or "comparisons" in rep or "verdict" in rep
+
+
+def test_quat2axisangle_matches_lerobot() -> None:
+    np.testing.assert_allclose(_quat2axisangle(np.array([0.0, 0.0, 0.0, 1.0])), np.zeros(3), atol=1e-6)
+    s = np.sin(np.pi / 4.0)
+    c = np.cos(np.pi / 4.0)
+    aa = _quat2axisangle(np.array([0.0, 0.0, s, c]))
+    np.testing.assert_allclose(aa, np.array([0.0, 0.0, np.pi / 2.0]), atol=1e-5)
+
+
+def test_policy_reset_and_reset_queue_signature() -> None:
+    obs = {
+        "image": np.zeros((128, 128, 3), dtype=np.uint8),
+        "wrist_image": np.zeros((128, 128, 3), dtype=np.uint8),
+        "state": np.zeros(8, dtype=np.float32),
+    }
+    p = DeterministicMockPolicy(arm="bf16", noise_scale=0.0, seed=0)
+    p.reset()
+    a1, _ = p.predict_action(obs, "pick up the bowl", reset_queue=False)
+    a2, _ = p.predict_action(obs, "pick up the bowl", reset_queue=True)
+    np.testing.assert_array_equal(a1, a2)

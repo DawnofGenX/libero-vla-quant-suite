@@ -9,6 +9,17 @@ import numpy as np
 import yaml
 
 
+def _quat2axisangle(quat: np.ndarray) -> np.ndarray:
+    """Convert (x, y, z, w) quaternion to 3-D axis-angle vector matching LeRobot's LiberoProcessorStep."""
+    q = np.asarray(quat, dtype=np.float32).reshape(4)
+    w = float(np.clip(q[3], -1.0, 1.0))
+    den = float(np.sqrt(max(0.0, 1.0 - w * w)))
+    if den > 1e-10:
+        angle = 2.0 * float(np.arccos(w))
+        return ((q[:3] / den) * angle).astype(np.float32)
+    return np.zeros(3, dtype=np.float32)
+
+
 def ensure_libero_config(libero_root: Path | None = None) -> Path:
     """Create ~/.libero/config.yaml non-interactively so LIBERO never calls input()."""
     config_dir = Path(os.environ.get("LIBERO_CONFIG_PATH", Path.home() / ".libero"))
@@ -151,14 +162,19 @@ class LiberoSuiteEnv:
         eef_pos = np.asarray(obs.get("robot0_eef_pos", np.zeros(3)), dtype=np.float32)
         eef_quat = np.asarray(obs.get("robot0_eef_quat", np.array([0, 0, 0, 1])), dtype=np.float32)
         gripper = np.asarray(obs.get("robot0_gripper_qpos", np.zeros(2)), dtype=np.float32)
-        # Standard 8-D proprio state (eef_pos[3], eef_quat[3] axis-angle proxy or quat[:3], gripper[2])
-        state = np.concatenate([eef_pos[:3], eef_quat[:3], gripper[:2]]).astype(np.float32)
+        # Standard 8-D proprio state matching LeRobot's LiberoProcessorStep:
+        # [eef_pos(3), axis_angle(3), gripper_qpos(2)]
+        eef_axisangle = _quat2axisangle(eef_quat)
+        state = np.concatenate([eef_pos[:3], eef_axisangle, gripper[:2]]).astype(np.float32)
         return {"image": img, "wrist_image": wrist, "state": state}
 
     def step(self, action: np.ndarray) -> tuple[dict[str, np.ndarray], float, bool, dict[str, Any]]:
         act = np.asarray(action, dtype=np.float64).reshape(7)
         obs, reward, done, info = self._env.step(act.tolist())
-        return self._format_obs(obs), float(reward), bool(done), dict(info)
+        is_success = bool(self._env.check_success())
+        info_dict = dict(info)
+        info_dict["is_success"] = is_success
+        return self._format_obs(obs), float(reward), bool(done or is_success), info_dict
 
     def close(self) -> None:
         if self._env is not None:

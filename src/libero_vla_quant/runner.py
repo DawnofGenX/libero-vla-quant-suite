@@ -202,12 +202,13 @@ def eval_closed_loop(
     frame_stride: int = 10,
     max_recorded_frames: int = 240,
     camera_resolution: int = 256,
+    max_tasks: int | None = None,
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     if record_frames_dir is not None:
         record_frames_dir.mkdir(parents=True, exist_ok=True)
 
-    rotate_180 = family == "openvla"
+    rotate_180 = family in ("openvla", "smolvla")
     env = LiberoSuiteEnv(suite_name, camera_resolution=camera_resolution, rotate_180=rotate_180)
     policy = load_policy(family, arm, model_id=model_id, device=device)
 
@@ -218,10 +219,12 @@ def eval_closed_loop(
     total_eps = 0
 
     try:
-        for task_id in range(env.n_tasks):
+        n_tasks_to_run = min(env.n_tasks, max_tasks) if max_tasks is not None else env.n_tasks
+        for task_id in range(n_tasks_to_run):
             task_name, instruction, n_init = env.get_task_info(task_id)
             for ep_idx in range(min(episodes_per_task, n_init)):
                 obs, lang, init_bytes = env.reset_task(task_id, ep_idx)
+                policy.reset()
                 item_id = f"{task_name}__init{ep_idx}"
                 doc_hash = sha256_bytes(f"{task_name}:{ep_idx}:".encode("utf-8") + init_bytes)
                 target_hash = sha256_json({"task": task_name, "instruction": lang})
@@ -232,7 +235,7 @@ def eval_closed_loop(
                     import torch as _torch
 
                     _torch.manual_seed(task_id * 10000 + ep_idx * 1000 + step)
-                    act, dt = policy.predict_action(obs, lang)
+                    act, dt = policy.predict_action(obs, lang, reset_queue=False)
                     ep_lat.append(dt)
                     latencies.append(dt)
 
@@ -263,9 +266,12 @@ def eval_closed_loop(
                             }
                         )
 
-                    obs, _r, is_done, _info = env.step(act)
-                    if is_done:
+                    obs, _r, is_done, info = env.step(act)
+                    if bool(info.get("is_success", False)):
                         done = True
+                        break
+                    if is_done:
+                        done = False
                         break
 
                 total_eps += 1
