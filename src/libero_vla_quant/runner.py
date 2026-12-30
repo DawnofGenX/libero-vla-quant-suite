@@ -209,8 +209,10 @@ def eval_closed_loop(
         record_frames_dir.mkdir(parents=True, exist_ok=True)
 
     rotate_180 = family in ("openvla", "smolvla")
-    env = LiberoSuiteEnv(suite_name, camera_resolution=camera_resolution, rotate_180=rotate_180)
+    # Load policy before constructing the MuJoCo/robosuite env so torch/lerobot/triton
+    # initialize before libOSMesa/numba load LLVM symbols (avoids libLLVM SIGSEGV).
     policy = load_policy(family, arm, model_id=model_id, device=device)
+    env = LiberoSuiteEnv(suite_name, camera_resolution=camera_resolution, rotate_180=rotate_180)
 
     records: list[dict] = []
     frame_index: list[dict] = []
