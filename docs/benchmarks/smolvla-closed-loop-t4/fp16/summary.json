@@ -1,0 +1,16 @@
+{
+  "suite": "libero_spatial",
+  "policy": "HuggingFaceVLA/smolvla_libero:fp16:cuda",
+  "family": "smolvla",
+  "arm": "fp16",
+  "n_action_steps": 5,
+  "episodes": 20,
+  "successes": 17,
+  "success_rate": 0.85,
+  "step_latency_mean_ms": 167.8875710074342,
+  "step_latency_p50_ms": 6.070040999929915,
+  "step_latency_p95_ms": 814.5014800999093,
+  "peak_vram_mb": 2153.4072265625,
+  "recorded_frames": 0,
+  "gpu_temp_after_c": 77.0
+}

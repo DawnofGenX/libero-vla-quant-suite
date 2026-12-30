@@ -1,0 +1,16 @@
+{
+  "suite": "libero_spatial",
+  "policy": "HuggingFaceVLA/smolvla_libero:nf4:cuda",
+  "family": "smolvla",
+  "arm": "nf4",
+  "n_action_steps": 5,
+  "episodes": 20,
+  "successes": 11,
+  "success_rate": 0.55,
+  "step_latency_mean_ms": 256.90098198815684,
+  "step_latency_p50_ms": 6.299116500031232,
+  "step_latency_p95_ms": 1254.5069377503296,
+  "peak_vram_mb": 2153.4072265625,
+  "recorded_frames": 0,
+  "gpu_temp_after_c": 77.0
+}

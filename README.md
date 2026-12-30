@@ -15,11 +15,21 @@ Dockerized **LIBERO** quantized-VLA action-precision evaluation suite with deter
    - `gripper_flip` (discrete sign change on dim `6`)
    - `action_cosine_sim`
 
-## Verified Headline Results (`HuggingFaceVLA/smolvla_libero`, 10 `libero_spatial` Tasks, `n=50` Paired Frames)
+## Verified Headline Results (`HuggingFaceVLA/smolvla_libero`, All 10 `libero_spatial` Tasks)
 
-Full breakdown and 95% paired bootstrap CIs: [`docs/report.md`](docs/report.md).
+Full breakdown, exact McNemar *p*-values, and 95% paired bootstrap CIs: [`docs/report.md`](docs/report.md).
 
-### RTX 5090 Laptop GPU (`sm_120`, 24 GB)
+### Closed-Loop Rollouts — Colab Tesla T4 (`15 GB`, `n=20` Paired Episodes, `n_action_steps=5`, `max_steps=200`)
+
+| Arm | `task_success` | Mean `episode_steps` | Latency mean (p50 / p95) | Peak VRAM | Gate vs `fp16` (`quant-regress v2.1.0`) |
+|---|---:|---:|---:|---:|---|
+| **`fp16`** *(ref)* | **85.0%** (17/20) | **121.00** | **167.9 (6.1 / 814.5) ms** | 2,153 MB | ref |
+| **`int8`** (`bnb`) | **80.0%** (16/20) | 123.05 | 225.5 (6.1 / 1,119.5) ms | 2,153 MB | FAIL (1) — 20/0 slower |
+| **`nf4`** (`bnb`) | **55.0%** (11/20) | **147.70** | **256.9 (6.3 / 1,254.5) ms** | 2,153 MB | FAIL (1) — 7/1 flips, `p=0.070`, 20/0 slower |
+
+> **Key finding:** Closed-loop feedback recovered most of `int8`'s open-loop action drift (`48%` within-ε → `80%` task success, `-5 pts`), whereas `nf4` (`2%` within-ε) collapsed **`85% → 55%` (`-30 pts`, 95% CI `[5, 55]`)** while running **`1.53×` slower** with **zero VRAM reduction** (`2,153 MB` peak across all three arms).
+
+### Open-Loop Action Precision — RTX 5090 Laptop GPU (`sm_120`, 24 GB, `n=50` Paired Frames)
 
 | Arm | `action_within_eps` (ε=0.05) | `action_l1` | `action_linf` (p95) | `xyz_pos_mae` | `gripper_flip` | `cosine_sim` | Latency mean (p50) | Gate (`--max-drop 0.02`) |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -72,4 +82,4 @@ Every 7-DoF precision metric emitted by `libero-vla-quant-suite` (`action_l1_err
 | **[`quant-regress`](https://github.com/DawnofGenX/quant-regress)** (`PyPI 2.1.0`) | Zero-GPU paired CI gate + BFCL v3/v4 adapter | `Qwen3-4B` Weight×KV: `15/0` one-way abstention collapse on `irrelevance` |
 | **[`mcp-chaos`](https://github.com/DawnofGenX/mcp-chaos)** (`PyPI 0.1.0`) | Wire-level JSON-RPC fault-injection proxy + Inspect AI plugin | `Qwen3-4B` Colab T4: `95% → 65%` pass (`p=0.03125`), unauthorized `$5,000` transfer |
 | **[`quant-regress-ort`](https://github.com/DawnofGenX/quant-regress-ort)** (C++20) | ONNX Runtime `v1.32.0` CPU/CUDA precision backend | `2.67×` CPU QDQ INT8 ResNet-18 speedup vs. CUDA `Memcpy` fallback |
-| **[`libero-vla-quant-suite`](https://github.com/DawnofGenX/libero-vla-quant-suite)** (Docker/OSMesa) | Observation-aligned LIBERO quantized-VLA precision suite | `SmolVLA` RTX 5090 Laptop 24 GB: `BF16` `100%` → `INT8` `48%` → `NF4` `2%` |
+| **[`libero-vla-quant-suite`](https://github.com/DawnofGenX/libero-vla-quant-suite)** (Docker/OSMesa) | Observation-aligned + closed-loop LIBERO quantized-VLA suite | Closed-loop T4: `85% → 80% → 55%`; Open-loop RTX 5090: `100% → 48% → 2%` |

@@ -1,0 +1,63 @@
+{
+  "gpu": "Tesla T4, 15360 MiB, cc=7.5 (Google Colab)",
+  "suite": "libero_spatial",
+  "policy": "HuggingFaceVLA/smolvla_libero",
+  "n_action_steps": 5,
+  "episodes_per_task": 2,
+  "episodes": 20,
+  "max_steps": 200,
+  "arms": {
+    "fp16": {
+      "suite": "libero_spatial",
+      "policy": "HuggingFaceVLA/smolvla_libero:fp16:cuda",
+      "family": "smolvla",
+      "arm": "fp16",
+      "n_action_steps": 5,
+      "episodes": 20,
+      "successes": 17,
+      "success_rate": 0.85,
+      "step_latency_mean_ms": 167.8875710074342,
+      "step_latency_p50_ms": 6.070040999929915,
+      "step_latency_p95_ms": 814.5014800999093,
+      "peak_vram_mb": 2153.4072265625,
+      "recorded_frames": 0,
+      "gpu_temp_after_c": 77.0
+    },
+    "int8": {
+      "suite": "libero_spatial",
+      "policy": "HuggingFaceVLA/smolvla_libero:int8:cuda",
+      "family": "smolvla",
+      "arm": "int8",
+      "n_action_steps": 5,
+      "episodes": 20,
+      "successes": 16,
+      "success_rate": 0.8,
+      "step_latency_mean_ms": 225.50795862209281,
+      "step_latency_p50_ms": 6.142597000234673,
+      "step_latency_p95_ms": 1119.4883780003693,
+      "peak_vram_mb": 2153.4072265625,
+      "recorded_frames": 0,
+      "gpu_temp_after_c": 76.0
+    },
+    "nf4": {
+      "suite": "libero_spatial",
+      "policy": "HuggingFaceVLA/smolvla_libero:nf4:cuda",
+      "family": "smolvla",
+      "arm": "nf4",
+      "n_action_steps": 5,
+      "episodes": 20,
+      "successes": 11,
+      "success_rate": 0.55,
+      "step_latency_mean_ms": 256.90098198815684,
+      "step_latency_p50_ms": 6.299116500031232,
+      "step_latency_p95_ms": 1254.5069377503296,
+      "peak_vram_mb": 2153.4072265625,
+      "recorded_frames": 0,
+      "gpu_temp_after_c": 77.0
+    }
+  },
+  "gate_exits": {
+    "fp16_vs_int8": 1,
+    "fp16_vs_nf4": 1
+  }
+}

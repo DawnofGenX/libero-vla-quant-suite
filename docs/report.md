@@ -1,8 +1,42 @@
 # LIBERO-Spatial Quantized-VLA Action-Precision Report
 
-Measured using [`libero-vla-quant-suite`](../README.md) with observation-aligned pairing and strict SHA-256 hash integrity gated by [`quant-regress`](https://github.com/DawnofGenX/quant-regress) (`v2.0.0`, exit `0`/`1`/`2`).
+Measured using [`libero-vla-quant-suite`](../README.md) with observation-aligned pairing, closed-loop MuJoCo episodes, and strict SHA-256 hash integrity gated by [`quant-regress`](https://github.com/DawnofGenX/quant-regress) (`v2.1.0`, exit `0`/`1`/`2`).
 
-## Experimental Setup
+## 0. Closed-Loop `libero_spatial` Rollouts (Colab Tesla T4, `n=20` Paired Episodes)
+
+Executed **all 10 `libero_spatial` tasks × 2 official initial states** (`n=20` paired episodes per arm, `max_steps=200`, `n_action_steps=5`, `MUJOCO_GL=egl`, `torch 2.14.1+cu130`, `bitsandbytes`, Colab `Tesla T4 15360 MiB`) after aligning `_quat2axisangle`, 180° camera flips, chunked `policy.reset()` execution, and strict `check_success()` reporting (`e3cae71` / `91c675f`).
+
+*(Note: The `HuggingFaceVLA/smolvla_libero` checkpoint ships `chunk_size=50, n_action_steps=1`. A 2-task `fp16` sanity check with `n_action_steps=5` achieved `2/2` success in `70`/`115` steps and cut mean step latency from `~774 ms` (`n_action_steps=1` `fp32`) to `~168 ms`.)*
+
+| Arm | `task_success` (`n=20`) | Mean `episode_steps` | Step Latency mean (p50 / p95) | Peak VRAM | Gate vs `fp16` |
+|---|---:|---:|---:|---:|---|
+| **`fp16`** *(ref)* | **85.0%** (17/20) | **121.00** | **167.9 (6.1 / 814.5) ms** | 2,153 MB | ref |
+| **`int8`** (`Linear8bitLt`) | **80.0%** (16/20) | 123.05 | 225.5 (6.1 / 1,119.5) ms | 2,153 MB | FAIL (1) |
+| **`nf4`** (`Linear4bit`) | **55.0%** (11/20) | **147.70** | **256.9 (6.3 / 1,254.5) ms** | 2,153 MB | FAIL (1) |
+
+### Paired Statistical Gate (`quant-regress v2.1.0 diff --max-drop 0.05`, zero manual polarity flags)
+
+| Comparison | Metric | Baseline | Candidate | Degradation | 95% Paired Bootstrap CI | Flips (reg/rec) | Exact McNemar *p* |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`fp16` vs `int8`** | `task_success` (`pts`) | 85.00% | 80.00% | +5.00 pts | [0.00, 15.00] pts *(incl. 0)* | 1 / 0 | 1.00000 |
+| **`fp16` vs `int8`** | `episode_steps` (raw) | 121.00 | 123.05 | +2.05 | [-3.65, 11.15] *(incl. 0)* | 6 / 7 | — |
+| **`fp16` vs `int8`** | `step_latency_ms` (raw) | 168.20 | 226.24 | **+58.03 ms** | **[55.08, 61.36] ms** | **20 / 0** | — |
+| **`fp16` vs `nf4`** | `task_success` (`pts`) | 85.00% | **55.00%** | **+30.00 pts** | **[5.00, 55.00] pts** | **7 / 1** | 0.07031 |
+| **`fp16` vs `nf4`** | `episode_steps` (raw) | 121.00 | **147.70** | **+26.70** | **[5.15, 49.70]** | 11 / 7 | — |
+| **`fp16` vs `nf4`** | `step_latency_ms` (raw) | 168.20 | **257.52** | **+89.32 ms** | **[86.73, 92.11] ms** | **20 / 0** | — |
+
+*(Both gate runs verified SHA-256 hash integrity and exited `1`, never `2`. Note that at `n=20`, exact McNemar for `7/1` flips is `p=0.07031`, while the 95% paired bootstrap CI `[5.00, 55.00]` excludes zero; `n=20` is also sensitive to single-flip noise at `--max-drop 0.05`.)*
+
+### Open-Loop vs. Closed-Loop Headline Contrast
+
+- **`int8`:** Open-loop `action_within_eps` (`ε=0.05`) dropped `100.0% → 48.0%` (`-52.0 pts`), yet **closed-loop feedback recovery preserved `task_success` at `80.0%` (`16/20` vs `17/20`, `-5.0 pts`, 1/0 flip)** — losing only `wooden_cabinet__init0` while running **`20/20` episodes slower** (`+34%` mean step latency) with zero VRAM reduction.
+- **`nf4`:** Open-loop `action_within_eps` collapsed to `2.0%`, and **closed-loop feedback could not recover it** — `task_success` dropped **`85.0% → 55.0%` (`-30.0 pts`, `7/1` flips)**, mean episode horizon stretched by **`+26.7` steps** (CI `[5.15, 49.70]`), and latency worsened **`+53%`** (`20/20` episodes slower) with identical `2,153 MB` activation-dominated peak VRAM.
+
+Raw closed-loop JSONL artifacts & gate reports: [`docs/benchmarks/smolvla-closed-loop-t4/`](benchmarks/smolvla-closed-loop-t4/).
+
+---
+
+## Experimental Setup (Open-Loop Observation-Aligned Precision)
 
 - **Policy:** `HuggingFaceVLA/smolvla_libero` (`604.93 M` parameters, flow-matching VLA fine-tuned on LIBERO).
 - **Benchmark:** All **10 tasks** of `libero_spatial` (1 official initial state × 5 steps = **50 real paired 256×256 dual-camera observations + 8-D proprioception** captured in headless MuJoCo `3.2.7` / `robosuite 1.4.1` via Docker OSMesa).
