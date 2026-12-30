@@ -143,7 +143,7 @@ class SmolVLAPolicy(VLAPolicy):
             if torch.cuda.is_available():
                 try:
                     free_b, _total_b = torch.cuda.mem_get_info()
-                    use_cuda = free_b >= 4 * 1024**3
+                    use_cuda = free_b >= int(1.8 * 1024**3)
                 except Exception:
                     use_cuda = False
             self.device = torch.device("cuda" if use_cuda else "cpu")
@@ -173,10 +173,12 @@ class SmolVLAPolicy(VLAPolicy):
             policy = policy.to(device=self.device, dtype=torch.float32)
             self._input_dtype = torch.float32
         elif arm == "bf16":
-            policy = policy.to(device=self.device, dtype=torch.float32)
+            target_dt = torch.bfloat16 if self.device.type == "cuda" else torch.float32
+            policy = policy.to(device=self.device, dtype=target_dt)
             self._input_dtype = torch.bfloat16
         elif arm == "fp16":
-            policy = policy.to(device=self.device, dtype=torch.float32)
+            target_dt = torch.float16 if self.device.type == "cuda" else torch.float32
+            policy = policy.to(device=self.device, dtype=target_dt)
             self._input_dtype = torch.float16
         elif arm == "int8_dynamic":
             policy = policy.to(device="cpu", dtype=torch.float32)
@@ -216,7 +218,9 @@ class SmolVLAPolicy(VLAPolicy):
                 if (arm == "nf4" and self.device.type == "cuda" and torch.cuda.is_bf16_supported())
                 else torch.float16
             )
-            policy = policy.to(device="cpu", dtype=torch.float32)
+            # Cast non-quantized weights to half precision BEFORE swapping bnb layers
+            # so VRAM stays minimal and Params4bit/Int8Params are never re-cast afterward.
+            policy = policy.to(device="cpu", dtype=compute_dtype)
             n_q = self._quantize_linear_layers(policy, arm, bnb, torch, compute_dtype=compute_dtype)
             if n_q == 0:
                 raise RuntimeError(f"No Linear layers were quantized in SmolVLA {arm}")
@@ -287,7 +291,11 @@ class SmolVLAPolicy(VLAPolicy):
             for k, v in list(batch.items()):
                 if isinstance(v, torch.Tensor):
                     if v.is_floating_point():
-                        cast_dt = torch.float32 if self.arm in ("bf16", "fp16", "int8", "nf4") else self._input_dtype
+                        cast_dt = (
+                            self._input_dtype
+                            if (self.device.type == "cuda" and self.arm in ("bf16", "fp16", "int8", "nf4"))
+                            else (torch.float32 if self.arm in ("bf16", "fp16", "int8", "nf4") else self._input_dtype)
+                        )
                         batch[k] = v.to(device=self.device, dtype=cast_dt)
                     else:
                         batch[k] = v.to(device=self.device)

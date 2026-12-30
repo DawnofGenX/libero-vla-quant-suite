@@ -19,6 +19,16 @@ Dockerized **LIBERO** quantized-VLA action-precision evaluation suite with deter
 
 Full breakdown and 95% paired bootstrap CIs: [`docs/report.md`](docs/report.md).
 
+### RTX 5090 Laptop GPU (`sm_120`, 24 GB)
+
+| Arm | `action_within_eps` (ε=0.05) | `action_l1` | `action_linf` (p95) | `xyz_pos_mae` | `gripper_flip` | `cosine_sim` | Latency mean (p50) | Gate (`--max-drop 0.02`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **`bf16`** *(ref)* | 100.0% | 0.00000 | 0.00000 (0.00000) | 0.00000 | 0.0% | 1.00000 | **224.9 (210.6) ms** | ref |
+| **`int8`** (`bnb`, 232 layers) | **48.0%** | 0.03214 | 0.13870 (0.16804) | 0.04181 | **4.0%** (2/50) | 0.93986 | 338.0 (313.9) ms | FAIL (exit 1) |
+| **`nf4`** (`bnb`, 232 layers) | **2.0%** | **0.08168** | **0.28581 (0.56801)** | **0.15736** | **2.0%** (1/50) | 0.92661 | 304.8 (301.3) ms | FAIL (exit 1) |
+
+### Host 24-Core CPU
+
 | Arm | `action_within_eps` (ε=0.05) | `action_l1` | `action_linf` (p95) | `xyz_pos_mae` | `gripper_flip` | `cosine_sim` | Gate (`--max-drop 0.02`) |
 |---|---:|---:|---:|---:|---:|---:|---|
 | **`fp32`** *(ref)* | 100.0% | 0.00000 | 0.00000 (0.00000) | 0.00000 | 0.0% | 1.00000 | ref |
@@ -51,4 +61,4 @@ docker compose up --build suite-gpu
 
 ## Note on Hardware Used in This Run
 
-Docker CPU/OSMesa verification (`pytest` + headless `libero_spatial` smoke + 50-frame capture across all 10 tasks) ran inside `libero-vla-quant-suite:latest`. Because a Windows host process held 21.7–24.0 / 24.5 GiB of the RTX 5090 Laptop VRAM during evaluation, `HuggingFaceVLA/smolvla_libero` ran on the 24-core host CPU.
+Docker CPU/OSMesa verification (`pytest` + headless `libero_spatial` smoke + 50-frame capture across all 10 tasks) ran inside `libero-vla-quant-suite:latest`. The CPU `FP32`/`BF16`/`INT8_dynamic` ladder ran on the 24-core host CPU, and the GPU `BF16`/`bitsandbytes INT8`/`NF4` ladder ran on the **RTX 5090 Laptop GPU (`sm_120`, 24 GB)** once VRAM opened up.
