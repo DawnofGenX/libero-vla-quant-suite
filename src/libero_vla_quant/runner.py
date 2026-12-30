@@ -170,7 +170,13 @@ def run_smoke(out_dir: Path, *, max_steps: int = 12, episodes_per_task: int = 1,
     return summary
 
 
-def load_policy(family: str, arm: str, model_id: str | None = None, device: str = "auto") -> VLAPolicy:
+def load_policy(
+    family: str,
+    arm: str,
+    model_id: str | None = None,
+    device: str = "auto",
+    n_action_steps: int | None = None,
+) -> VLAPolicy:
     if family == "mock":
         noise = {"fp32": 0.0, "bf16": 0.0, "int8": 0.03, "int8_dynamic": 0.03, "nf4": 0.08}.get(arm, 0.0)
         return DeterministicMockPolicy(arm=arm, noise_scale=noise, seed=42)
@@ -184,6 +190,7 @@ def load_policy(family: str, arm: str, model_id: str | None = None, device: str 
             model_id=model_id or "HuggingFaceVLA/smolvla_libero",
             arm=arm,
             device=device,
+            n_action_steps=n_action_steps,
         )
     raise ValueError(f"Unknown policy family: {family}")
 
@@ -203,6 +210,7 @@ def eval_closed_loop(
     max_recorded_frames: int = 240,
     camera_resolution: int = 256,
     max_tasks: int | None = None,
+    n_action_steps: int | None = None,
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     if record_frames_dir is not None:
@@ -211,7 +219,7 @@ def eval_closed_loop(
     rotate_180 = family in ("openvla", "smolvla")
     # Load policy before constructing the MuJoCo/robosuite env so torch/lerobot/triton
     # initialize before libOSMesa/numba load LLVM symbols (avoids libLLVM SIGSEGV).
-    policy = load_policy(family, arm, model_id=model_id, device=device)
+    policy = load_policy(family, arm, model_id=model_id, device=device, n_action_steps=n_action_steps)
     env = LiberoSuiteEnv(suite_name, camera_resolution=camera_resolution, rotate_180=rotate_180)
 
     records: list[dict] = []
@@ -297,6 +305,7 @@ def eval_closed_loop(
         "policy": policy.name,
         "family": family,
         "arm": arm,
+        "n_action_steps": getattr(policy, "n_action_steps", None),
         "episodes": total_eps,
         "successes": successes,
         "success_rate": successes / max(1, total_eps),

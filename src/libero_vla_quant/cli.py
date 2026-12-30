@@ -38,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     p_cl.add_argument("--max-recorded-frames", type=int, default=240)
     p_cl.add_argument("--camera-resolution", type=int, default=256)
     p_cl.add_argument("--max-tasks", type=int, default=None)
+    p_cl.add_argument("--n-action-steps", type=int, default=None)
     p_cl.add_argument("--out", type=Path, required=True)
 
     p_ap = sub.add_parser("eval-action-precision", help="Evaluate observation-aligned 7-DoF action precision")
@@ -76,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             max_recorded_frames=args.max_recorded_frames,
             camera_resolution=args.camera_resolution,
             max_tasks=args.max_tasks,
+            n_action_steps=args.n_action_steps,
         )
         print(json.dumps(res, indent=2))
         return 0

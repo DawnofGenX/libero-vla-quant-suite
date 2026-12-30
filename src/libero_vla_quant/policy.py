@@ -154,6 +154,7 @@ class SmolVLAPolicy(VLAPolicy):
         model_id: str = "HuggingFaceVLA/smolvla_libero",
         arm: str = "fp32",
         device: str = "auto",
+        n_action_steps: int | None = None,
     ) -> None:
         import torch
         from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy as LeRobotSmolVLA  # type: ignore
@@ -175,6 +176,11 @@ class SmolVLAPolicy(VLAPolicy):
         self.name = f"{model_id}:{arm}:{self.device.type}"
 
         policy = LeRobotSmolVLA.from_pretrained(model_id)
+        if n_action_steps is not None:
+            policy.config.n_action_steps = int(n_action_steps)
+            if hasattr(policy, "reset"):
+                policy.reset()
+        self.n_action_steps = int(getattr(policy.config, "n_action_steps", 1))
         policy.eval()
 
         # Optional preprocessor/postprocessor from Hub checkpoint (normalizer/tokenizer/unnormalizer)
